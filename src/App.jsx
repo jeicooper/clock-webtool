@@ -128,27 +128,67 @@ export default function App() {
   useEffect(() => save("clock-order", order), [order]);
   useEffect(() => save("clock-view", view), [view]);
 
+  const rafId = useRef(0);
+
+  // Runs at most once per frame while dragging.
+  function step(id) {
+    const d = drag.current;
+    if (!d) return;
+    const grid = d.el.parentElement;
+
+    // Swap places when the pointer is over another card (paused briefly after a swap).
+    if (performance.now() > d.lockUntil) {
+      const target = document.elementFromPoint(d.x, d.y)?.closest("[data-id]");
+      if (target && target !== d.el && target.parentElement === grid) {
+        const before = new Map(Array.from(grid.children, (c) => [c, c.getBoundingClientRect()]));
+        flushSync(() => setOrder((o) => moveItem(o, id, o.indexOf(target.dataset.id))));
+        d.lockUntil = performance.now() + 180;
+        before.forEach((from, c) => {
+          if (c === d.el) return;
+          const to = c.getBoundingClientRect();
+          const dx = from.left - to.left;
+          const dy = from.top - to.top;
+          if (dx || dy) {
+            c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+              duration: 180,
+              easing: "ease-out",
+            });
+          }
+        });
+      }
+    }
+
+    // Keep the dragged card under the pointer.
+    const b = d.el.getBoundingClientRect();
+    d.tx = d.x - d.gx - (b.left - d.tx);
+    d.ty = d.y - d.gy - (b.top - d.ty);
+    d.el.style.transform = `translate(${d.tx}px, ${d.ty}px)`;
+  }
+
   const gripProps = (id) => ({
     onPointerDown(e) {
       if (e.button !== 0) return;
       e.preventDefault();
       const el = e.currentTarget.closest("[data-id]");
       const r = el.getBoundingClientRect();
-      drag.current = { el, gx: e.clientX - r.left, gy: e.clientY - r.top };
+      drag.current = { el, gx: e.clientX - r.left, gy: e.clientY - r.top, tx: 0, ty: 0, x: e.clientX, y: e.clientY, lockUntil: 0 };
       e.currentTarget.setPointerCapture(e.pointerId);
+      document.body.style.userSelect = "none";
+      el.style.willChange = "transform";
       setHoverId(null);
       setDraggingId(id);
     },
     onPointerMove(e) {
       const d = drag.current;
       if (!d) return;
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-id]");
-      if (target && target.dataset.id !== id) {
-        flushSync(() => setOrder((o) => moveItem(o, id, o.indexOf(target.dataset.id))));
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (!rafId.current) {
+        rafId.current = requestAnimationFrame(() => {
+          rafId.current = 0;
+          step(id);
+        });
       }
-      d.el.style.transform = "none";
-      const b = d.el.getBoundingClientRect();
-      d.el.style.transform = `translate(${e.clientX - d.gx - b.left}px, ${e.clientY - d.gy - b.top}px)`;
     },
     onPointerUp: endDrag,
     onPointerCancel: endDrag,
@@ -166,7 +206,23 @@ export default function App() {
   });
 
   function endDrag() {
-    if (drag.current) drag.current.el.style.transform = "";
+    cancelAnimationFrame(rafId.current);
+    rafId.current = 0;
+    const d = drag.current;
+    if (d) {
+      const { el, tx, ty } = d;
+      el.style.transform = "";
+      el.style.willChange = "";
+      if (tx || ty) {
+        // Glide into the slot instead of snapping.
+        el.style.zIndex = "40";
+        el.animate([{ transform: `translate(${tx}px, ${ty}px)` }, { transform: "none" }], {
+          duration: 160,
+          easing: "ease-out",
+        }).onfinish = () => (el.style.zIndex = "");
+      }
+    }
+    document.body.style.userSelect = "";
     drag.current = null;
     setDraggingId(null);
   }
@@ -187,7 +243,7 @@ export default function App() {
     <div className="flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white">
       <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
         <h1 className="min-w-0 truncate text-sm font-strong">
-          <span className="text-violet-600 dark:text-violet-400">US & PH</span> Clocks
+          <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks
         </h1>
         <div className="flex flex-none items-center gap-1.5">
           <ViewToggle view={view} onChange={setView} />
@@ -248,8 +304,8 @@ export default function App() {
 
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 z-20 bg-white/40 backdrop-blur-sm transition-opacity duration-150 dark:bg-black/50 ${
-          blurred ? "opacity-100" : "opacity-0"
+        className={`pointer-events-none fixed inset-0 z-20 bg-white/40 backdrop-blur-sm transition-[opacity,visibility] duration-150 dark:bg-black/50 ${
+          blurred ? "visible opacity-100" : "invisible opacity-0"
         }`}
       />
     </div>
