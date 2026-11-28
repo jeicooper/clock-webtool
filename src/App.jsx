@@ -136,26 +136,38 @@ export default function App() {
     if (!d) return;
     const grid = d.el.parentElement;
 
-    // Swap places when the pointer is over another card (paused briefly after a swap).
-    if (performance.now() > d.lockUntil) {
-      const target = document.elementFromPoint(d.x, d.y)?.closest("[data-id]");
-      if (target && target !== d.el && target.parentElement === grid) {
-        const before = new Map(Array.from(grid.children, (c) => [c, c.getBoundingClientRect()]));
-        flushSync(() => setOrder((o) => moveItem(o, id, o.indexOf(target.dataset.id))));
-        d.lockUntil = performance.now() + 180;
-        before.forEach((from, c) => {
-          if (c === d.el) return;
-          const to = c.getBoundingClientRect();
-          const dx = from.left - to.left;
-          const dy = from.top - to.top;
-          if (dx || dy) {
-            c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-              duration: 180,
-              easing: "ease-out",
-            });
-          }
-        });
+    // Slots never move while dragging, so picking the slot closest to the
+    // dragged card's center is stable: no flicker and no waiting between swaps.
+    const cx = d.x - d.gx + d.w / 2;
+    const cy = d.y - d.gy + d.h / 2;
+    let best = 0;
+    let bestDist = Infinity;
+    d.slots.forEach((s, i) => {
+      const dist = (s.x - cx) ** 2 + (s.y - cy) ** 2;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
       }
+    });
+
+    const kids = Array.from(grid.children);
+    if (kids.indexOf(d.el) !== best) {
+      // FLIP: remember where each card is now, reorder, then glide from there.
+      const from = new Map(kids.map((c) => [c, c.getBoundingClientRect()]));
+      kids.forEach((c) => c !== d.el && c.getAnimations().forEach((a) => a.cancel()));
+      flushSync(() => setOrder((o) => moveItem(o, id, best)));
+      from.forEach((f, c) => {
+        if (c === d.el) return;
+        const t = c.getBoundingClientRect();
+        const dx = f.left - t.left;
+        const dy = f.top - t.top;
+        if (dx || dy) {
+          c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+            duration: 200,
+            easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+          });
+        }
+      });
     }
 
     // Keep the dragged card under the pointer.
@@ -170,8 +182,18 @@ export default function App() {
       if (e.button !== 0) return;
       e.preventDefault();
       const el = e.currentTarget.closest("[data-id]");
+      const grid = el.parentElement;
+      Array.from(grid.children).forEach((c) => c.getAnimations().forEach((a) => a.cancel()));
       const r = el.getBoundingClientRect();
-      drag.current = { el, gx: e.clientX - r.left, gy: e.clientY - r.top, tx: 0, ty: 0, x: e.clientX, y: e.clientY, lockUntil: 0 };
+      const slots = Array.from(grid.children, (c) => {
+        const b = c.getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      });
+      drag.current = {
+        el, slots, w: r.width, h: r.height,
+        gx: e.clientX - r.left, gy: e.clientY - r.top,
+        tx: 0, ty: 0, x: e.clientX, y: e.clientY,
+      };
       e.currentTarget.setPointerCapture(e.pointerId);
       document.body.style.userSelect = "none";
       el.style.willChange = "transform";
