@@ -187,7 +187,7 @@ export default function App() {
     <div className="flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white">
       <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
         <h1 className="min-w-0 truncate text-sm font-strong">
-          <span className="text-violet-600 dark:text-violet-400">CLOCKS</span>
+          <span className="text-violet-600 dark:text-violet-400">US & PH</span> Clocks
         </h1>
         <div className="flex flex-none items-center gap-1.5">
           <ViewToggle view={view} onChange={setView} />
