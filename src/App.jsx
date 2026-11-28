@@ -27,7 +27,23 @@ function moveItem(list, id, toIndex) {
 }
 
 const btn =
-  "whitespace-nowrap rounded-full border border-neutral-300 px-3 py-1 text-xs font-medium outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400";
+  "whitespace-nowrap rounded-full border border-neutral-300 px-3 py-1 text-xs font-label outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400";
+
+const iconProps = {
+  width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true,
+};
+const SunIcon = () => (
+  <svg {...iconProps}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+);
+const MoonIcon = () => (
+  <svg {...iconProps}>
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  </svg>
+);
 
 export default function App() {
   const [now, setNow] = useState(() => new Date());
@@ -40,6 +56,7 @@ export default function App() {
       : DEFAULT_ORDER;
   });
   const [draggingId, setDraggingId] = useState(null);
+  const [hoverId, setHoverId] = useState(null);
   const drag = useRef(null);
 
   useEffect(() => {
@@ -65,6 +82,7 @@ export default function App() {
       const r = el.getBoundingClientRect();
       drag.current = { el, gx: e.clientX - r.left, gy: e.clientY - r.top };
       e.currentTarget.setPointerCapture(e.pointerId);
+      setHoverId(null);
       setDraggingId(id);
     },
     onPointerMove(e) {
@@ -72,9 +90,7 @@ export default function App() {
       if (!d) return;
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-id]");
       if (target && target.dataset.id !== id) {
-        flushSync(() =>
-          setOrder((o) => moveItem(o, id, o.indexOf(target.dataset.id)))
-        );
+        flushSync(() => setOrder((o) => moveItem(o, id, o.indexOf(target.dataset.id))));
       }
       d.el.style.transform = "none";
       const b = d.el.getBoundingClientRect();
@@ -101,34 +117,51 @@ export default function App() {
     setDraggingId(null);
   }
 
+  const handleHover = (id) => {
+    if (!drag.current) setHoverId(id);
+  };
+
   const manilaOffset = offsetHours("Asia/Manila", now);
+  const blurred = hoverId !== null && draggingId === null;
 
   return (
-    <div className="flex h-dvh flex-col gap-2 bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] text-black transition-colors dark:bg-black dark:text-white">
+    <div className="flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white">
       <header className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2">
-        <h1 className="whitespace-nowrap text-sm font-bold">
+        <h1 className="text-sm font-strong whitespace-nowrap">
           <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks
         </h1>
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1.5">
           <button type="button" className={btn} onClick={() => setHour12((h) => !h)}>
             {hour12 ? "24-hour" : "12-hour"}
           </button>
-          <button type="button" className={btn} onClick={() => setOrder(DEFAULT_ORDER)}>
-            Reset layout
-          </button>
           <button
             type="button"
-            className={btn}
+            role="switch"
+            aria-checked={dark}
+            aria-label="Switch between light and dark mode"
             onClick={() => setDark((d) => !d)}
-            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex items-center gap-0.5 rounded-full border border-neutral-300 p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:focus-visible:ring-yellow-400"
           >
-            {dark ? "Light mode" : "Dark mode"}
+            <span
+              className={`grid size-6 place-items-center rounded-full transition-colors ${
+                dark ? "text-neutral-500" : "bg-yellow-300 text-black"
+              }`}
+            >
+              <SunIcon />
+            </span>
+            <span
+              className={`grid size-6 place-items-center rounded-full transition-colors ${
+                dark ? "bg-violet-500 text-white" : "text-neutral-400"
+              }`}
+            >
+              <MoonIcon />
+            </span>
           </button>
         </div>
       </header>
 
-      <main className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto">
-        <div className="grid h-full grid-cols-1 gap-2 [--rows:6] [grid-template-rows:repeat(var(--rows),minmax(min-content,1fr))] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]">
+      <main className="mx-auto min-h-0 w-full max-w-6xl flex-1">
+        <div className="grid h-full grid-cols-1 gap-2.5 [--rows:6] [grid-template-rows:repeat(var(--rows),minmax(0,1fr))] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]">
           {order.map((id) => (
             <ClockCard
               key={id}
@@ -137,6 +170,8 @@ export default function App() {
               hour12={hour12}
               manilaOffset={manilaOffset}
               dragging={draggingId === id}
+              hovered={hoverId === id && draggingId === null}
+              onHover={handleHover}
               gripProps={gripProps(id)}
             />
           ))}
@@ -144,11 +179,18 @@ export default function App() {
       </main>
 
       <footer className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-        <span>Drag the handle to rearrange · * part of the state</span>
-        <span>
+        <span className="truncate">Drag the handle to rearrange · hover a card for its states</span>
+        <span className="whitespace-nowrap">
           made by <span className="text-violet-600 dark:text-yellow-400">jeicooper</span>
         </span>
       </footer>
+
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-20 bg-white/40 backdrop-blur-sm transition-opacity duration-150 dark:bg-black/50 ${
+          blurred ? "opacity-100" : "opacity-0"
+        }`}
+      />
     </div>
   );
 }

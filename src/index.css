@@ -4,6 +4,12 @@
 
 @theme {
   --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* body text is 10% heavier than the old 400/500/600/700 steps */
+  --font-weight-text: 440;
+  --font-weight-label: 550;
+  --font-weight-chip: 660;
+  --font-weight-strong: 770;
+  --font-weight-time: 900;
 }
 
 html {
