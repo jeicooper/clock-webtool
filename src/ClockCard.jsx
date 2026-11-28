@@ -7,14 +7,16 @@ const GripIcon = () => (
   </svg>
 );
 
-export default function ClockCard({ zone, now, hour12, manilaOffset, dragging, hovered, onHover, gripProps }) {
+export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragging, hovered, onHover, gripProps }) {
   const home = zone.home;
+  const list = view === "list";
   const ref = useRef(null);
   const popRef = useRef(null);
   const [flip, setFlip] = useState(false);
 
   const { text, period } = formatTime(zone.tz, now, hour12);
-  const behind = Math.round(manilaOffset - offsetHours(zone.tz, now));
+  const behind = home ? "UTC+8" : `${Math.round(manilaOffset - offsetHours(zone.tz, now))}h behind Manila`;
+  const date = formatDate(zone.tz, now);
   const chips = home ? ["Philippines"] : zone.states;
   const partial = chips.some((s) => s.endsWith("*"));
 
@@ -40,6 +42,46 @@ export default function ClockCard({ zone, now, hour12, manilaOffset, dragging, h
     ? "text-black/60 hover:bg-black/10 dark:text-neutral-400 dark:hover:bg-yellow-400/20"
     : "text-neutral-400 hover:bg-violet-100 dark:hover:bg-violet-500/20";
 
+  const nameEl = (
+    <div
+      className={`${list ? "text-[clamp(0.8rem,min(4cqw,22cqh),1.1rem)]" : "text-[clamp(0.8rem,5cqw,1.1rem)]"} font-strong leading-none ${name}`}
+    >
+      {zone.name}
+      {!home && " time"}
+      <span className={`ml-1.5 text-[0.8em] font-label ${muted}`}>
+        {home ? zone.abbr : zoneAbbr(zone.tz, now)}
+      </span>
+    </div>
+  );
+
+  const timeEl = (
+    <div
+      className="whitespace-nowrap font-time leading-none tracking-tight tabular-nums"
+      style={{
+        fontSize: list ? "clamp(1.4rem, min(10cqw, 52cqh), 4.25rem)" : "clamp(1.4rem, min(18cqw, 36cqh), 5rem)",
+        WebkitTextStroke: "0.025em currentColor",
+      }}
+    >
+      {text}
+      {period && (
+        <small className={`ml-1 text-[0.32em] font-strong ${muted}`} style={{ WebkitTextStroke: 0 }}>
+          {period}
+        </small>
+      )}
+    </div>
+  );
+
+  const dateEl = list ? (
+    <div className={`flex flex-col gap-1 text-[clamp(0.7rem,2.6cqw,0.9rem)] font-text leading-none ${muted}`}>
+      <span>{date}</span>
+      <span>{behind}</span>
+    </div>
+  ) : (
+    <div className={`text-[clamp(0.7rem,4.2cqw,0.95rem)] font-text leading-none ${muted}`}>
+      {date} · {behind}
+    </div>
+  );
+
   return (
     <div
       ref={ref}
@@ -47,44 +89,44 @@ export default function ClockCard({ zone, now, hour12, manilaOffset, dragging, h
       style={{ containerType: "size" }}
       onPointerEnter={(e) => e.pointerType === "mouse" && onHover(zone.id)}
       onPointerLeave={() => onHover(null)}
-      className={`relative flex min-h-0 flex-col items-center justify-center gap-1.5 rounded-2xl border p-3 text-center ${card} ${
-        hovered ? "z-30" : ""
-      } ${dragging ? "pointer-events-none z-40 cursor-grabbing shadow-2xl" : ""}`}
+      className={`relative flex min-h-0 rounded-2xl border ${
+        list
+          ? "flex-row items-center justify-between gap-3 py-2 pr-11 pl-4 text-left"
+          : "flex-col items-center justify-center gap-1.5 p-3 text-center"
+      } ${card} ${hovered ? "z-30" : ""} ${dragging ? "pointer-events-none z-40 cursor-grabbing shadow-2xl" : ""}`}
     >
       <button
         type="button"
         aria-label={`Move ${zone.name} card`}
-        className={`absolute top-1.5 right-1.5 grid size-6 cursor-grab touch-none place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${grip}`}
+        className={`absolute ${
+          list ? "top-1/2 right-2 -translate-y-1/2" : "top-1.5 right-1.5"
+        } grid size-6 cursor-grab touch-none place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${grip}`}
         {...gripProps}
       >
         <GripIcon />
       </button>
 
-      <div className={`text-[clamp(0.8rem,5cqw,1.1rem)] font-strong leading-none ${name}`}>
-        {zone.name}
-        {!home && " time"}
-        <span className={`ml-1.5 text-[0.8em] font-label ${muted}`}>
-          {home ? zone.abbr : zoneAbbr(zone.tz, now)}
-        </span>
-      </div>
-
-      <div
-        className="whitespace-nowrap font-time leading-none tracking-tight tabular-nums"
-        style={{ fontSize: "clamp(1.4rem, min(18cqw, 36cqh), 5rem)", WebkitTextStroke: "0.025em currentColor" }}
-      >
-        {text}
-        {period && <small className={`ml-1 text-[0.32em] font-strong ${muted}`} style={{ WebkitTextStroke: 0 }}>{period}</small>}
-      </div>
-
-      <div className={`text-[clamp(0.7rem,4.2cqw,0.95rem)] font-text leading-none ${muted}`}>
-        {formatDate(zone.tz, now)} · {home ? "UTC+8" : `${behind}h behind Manila`}
-      </div>
+      {list ? (
+        <>
+          <div className="flex min-w-0 flex-col gap-2">
+            {nameEl}
+            {dateEl}
+          </div>
+          {timeEl}
+        </>
+      ) : (
+        <>
+          {nameEl}
+          {timeEl}
+          {dateEl}
+        </>
+      )}
 
       {hovered && (
         <div
           ref={popRef}
           role="tooltip"
-          className={`absolute right-0 left-0 z-30 rounded-xl border p-2.5 shadow-xl ${
+          className={`absolute right-0 left-0 z-30 rounded-xl border p-2.5 text-center shadow-xl ${
             flip ? "bottom-full mb-2" : "top-full mt-2"
           } ${popup}`}
         >

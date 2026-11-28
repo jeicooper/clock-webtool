@@ -45,6 +45,58 @@ const MoonIcon = () => (
   </svg>
 );
 
+const CheckIcon = () => (
+  <svg {...iconProps}>
+    <path d="M5 13l4 4L19 7" />
+  </svg>
+);
+const ListIcon = () => (
+  <svg {...iconProps}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+);
+const GridIcon = () => (
+  <svg {...iconProps}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
+
+function ViewToggle({ view, onChange }) {
+  const seg = (value, label, Icon) => {
+    const on = view === value;
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={label}
+        onClick={() => onChange(value)}
+        className={`flex items-center gap-1 rounded-full px-2.5 py-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-500 dark:focus-visible:ring-yellow-400 ${
+          on
+            ? "bg-violet-100 text-violet-700 dark:bg-violet-500/25 dark:text-violet-200"
+            : "text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white"
+        }`}
+      >
+        {on && <CheckIcon />}
+        <Icon />
+      </button>
+    );
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Layout"
+      className="flex items-center rounded-full border border-neutral-300 p-0.5 dark:border-neutral-700"
+    >
+      {seg("list", "List view", ListIcon)}
+      {seg("grid", "Grid view", GridIcon)}
+    </div>
+  );
+}
+
 export default function App() {
   const [now, setNow] = useState(() => new Date());
   const [hour12, setHour12] = useState(() => load("clock-12h", true));
@@ -55,6 +107,7 @@ export default function App() {
       ? o
       : DEFAULT_ORDER;
   });
+  const [view, setView] = useState(() => (load("clock-view", "grid") === "list" ? "list" : "grid"));
   const [draggingId, setDraggingId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const drag = useRef(null);
@@ -73,6 +126,7 @@ export default function App() {
 
   useEffect(() => save("clock-12h", hour12), [hour12]);
   useEffect(() => save("clock-order", order), [order]);
+  useEffect(() => save("clock-view", view), [view]);
 
   const gripProps = (id) => ({
     onPointerDown(e) {
@@ -122,15 +176,21 @@ export default function App() {
   };
 
   const manilaOffset = offsetHours("Asia/Manila", now);
+  const wrap = view === "list" ? "max-w-3xl" : "max-w-6xl";
+  const gridCls =
+    view === "list"
+      ? "grid-cols-1 [--rows:6]"
+      : "grid-cols-1 [--rows:6] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]";
   const blurred = hoverId !== null && draggingId === null;
 
   return (
     <div className="flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white">
-      <header className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2">
-        <h1 className="text-sm font-strong whitespace-nowrap">
+      <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
+        <h1 className="min-w-0 truncate text-sm font-strong">
           <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks
         </h1>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-none items-center gap-1.5">
+          <ViewToggle view={view} onChange={setView} />
           <button type="button" className={btn} onClick={() => setHour12((h) => !h)}>
             {hour12 ? "24-hour" : "12-hour"}
           </button>
@@ -160,14 +220,15 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto min-h-0 w-full max-w-6xl flex-1">
-        <div className="grid h-full grid-cols-1 gap-2.5 [--rows:6] [grid-template-rows:repeat(var(--rows),minmax(0,1fr))] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]">
+      <main className={`mx-auto min-h-0 w-full ${wrap} flex-1`}>
+        <div className={`grid h-full gap-2.5 [grid-template-rows:repeat(var(--rows),minmax(0,1fr))] ${gridCls}`}>
           {order.map((id) => (
             <ClockCard
               key={id}
               zone={byId[id]}
               now={now}
               hour12={hour12}
+              view={view}
               manilaOffset={manilaOffset}
               dragging={draggingId === id}
               hovered={hoverId === id && draggingId === null}
@@ -178,7 +239,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <footer className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400`}>
         <span className="truncate">Drag the handle to rearrange · hover a card for its states</span>
         <span className="whitespace-nowrap">
           made by <span className="text-violet-600 dark:text-yellow-400">jeicooper</span>
