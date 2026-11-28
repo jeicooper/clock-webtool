@@ -178,6 +178,7 @@ export default function App() {
   }
 
   const gripProps = (id) => ({
+    // Pressing anywhere on a card starts a drag once the pointer moves a few pixels.
     onPointerDown(e) {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -189,31 +190,45 @@ export default function App() {
         const b = c.getBoundingClientRect();
         return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
       });
+
+      // Listen on the window, not the card: React moves the card's DOM node when
+      // the order changes, and a moved node loses pointer capture mid-drag.
+      const onMove = (ev) => {
+        const d = drag.current;
+        if (!d) return;
+        d.x = ev.clientX;
+        d.y = ev.clientY;
+        if (!d.active) {
+          if (Math.hypot(d.x - d.sx, d.y - d.sy) < 4) return;
+          d.active = true;
+          document.body.style.userSelect = "none";
+          el.style.willChange = "transform";
+          setHoverId(null);
+          setDraggingId(id);
+        }
+        if (!rafId.current) {
+          rafId.current = requestAnimationFrame(() => {
+            rafId.current = 0;
+            step(id);
+          });
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", endDrag);
+
       drag.current = {
         el, slots, w: r.width, h: r.height,
         gx: e.clientX - r.left, gy: e.clientY - r.top,
-        tx: 0, ty: 0, x: e.clientX, y: e.clientY,
+        sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY,
+        tx: 0, ty: 0, active: false,
+        stop() {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", endDrag);
+          window.removeEventListener("pointercancel", endDrag);
+        },
       };
-      e.currentTarget.setPointerCapture(e.pointerId);
-      document.body.style.userSelect = "none";
-      el.style.willChange = "transform";
-      setHoverId(null);
-      setDraggingId(id);
     },
-    onPointerMove(e) {
-      const d = drag.current;
-      if (!d) return;
-      d.x = e.clientX;
-      d.y = e.clientY;
-      if (!rafId.current) {
-        rafId.current = requestAnimationFrame(() => {
-          rafId.current = 0;
-          step(id);
-        });
-      }
-    },
-    onPointerUp: endDrag,
-    onPointerCancel: endDrag,
     onKeyDown(e) {
       const prev = e.key === "ArrowLeft" || e.key === "ArrowUp";
       const next = e.key === "ArrowRight" || e.key === "ArrowDown";
@@ -232,16 +247,19 @@ export default function App() {
     rafId.current = 0;
     const d = drag.current;
     if (d) {
-      const { el, tx, ty } = d;
-      el.style.transform = "";
-      el.style.willChange = "";
-      if (tx || ty) {
-        // Glide into the slot instead of snapping.
-        el.style.zIndex = "40";
-        el.animate([{ transform: `translate(${tx}px, ${ty}px)` }, { transform: "none" }], {
-          duration: 160,
-          easing: "ease-out",
-        }).onfinish = () => (el.style.zIndex = "");
+      d.stop();
+      if (d.active) {
+        const { el, tx, ty } = d;
+        el.style.transform = "";
+        el.style.willChange = "";
+        if (tx || ty) {
+          // Glide into the slot instead of snapping.
+          el.style.zIndex = "40";
+          el.animate([{ transform: `translate(${tx}px, ${ty}px)` }, { transform: "none" }], {
+            duration: 160,
+            easing: "ease-out",
+          }).onfinish = () => (el.style.zIndex = "");
+        }
       }
     }
     document.body.style.userSelect = "";
@@ -262,7 +280,7 @@ export default function App() {
   const blurred = hoverId !== null && draggingId === null;
 
   return (
-    <div className="flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white">
+    <div className={`flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white ${draggingId ? "[&_*]:cursor-grabbing!" : ""}`}>
       <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
         <h1 className="min-w-0 truncate text-sm font-strong">
           <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks

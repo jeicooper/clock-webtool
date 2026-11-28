@@ -87,13 +87,14 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
       ref={ref}
       data-id={zone.id}
       style={{ containerType: "size" }}
+      onPointerDown={gripProps.onPointerDown}
       onPointerEnter={(e) => e.pointerType === "mouse" && onHover(zone.id)}
       onPointerLeave={() => onHover(null)}
-      className={`relative flex min-h-0 rounded-2xl border ${
+      className={`relative flex min-h-0 touch-none rounded-2xl border select-none ${
         list
           ? "flex-row items-center justify-between gap-3 py-2 pr-11 pl-4 text-left"
           : "flex-col items-center justify-center gap-1.5 p-3 text-center"
-      } ${card} ${hovered ? "z-30" : ""} ${dragging ? "pointer-events-none z-40 cursor-grabbing shadow-2xl" : ""}`}
+      } ${card} ${hovered ? "z-30" : ""} ${dragging ? "pointer-events-none z-40 cursor-grabbing shadow-2xl" : "cursor-grab"}`}
     >
       <button
         type="button"
@@ -101,7 +102,7 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
         className={`absolute ${
           list ? "top-1/2 right-2 -translate-y-1/2" : "top-1.5 right-1.5"
         } grid size-6 cursor-grab touch-none place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${grip}`}
-        {...gripProps}
+        onKeyDown={gripProps.onKeyDown}
       >
         <GripIcon />
       </button>
@@ -126,7 +127,7 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
         <div
           ref={popRef}
           role="tooltip"
-          className={`absolute right-0 left-0 z-30 rounded-xl border p-2.5 text-center shadow-xl ${
+          className={`pointer-events-none absolute right-0 left-0 z-30 rounded-xl border p-2.5 text-center shadow-xl ${
             flip ? "bottom-full mb-2" : "top-full mt-2"
           } ${popup}`}
         >
