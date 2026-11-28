@@ -27,7 +27,7 @@ function moveItem(list, id, toIndex) {
 }
 
 const btn =
-  "rounded-full border border-neutral-300 px-4 py-2 text-sm outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400";
+  "whitespace-nowrap rounded-full border border-neutral-300 px-3 py-1 text-xs font-medium outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400";
 
 export default function App() {
   const [now, setNow] = useState(() => new Date());
@@ -104,12 +104,12 @@ export default function App() {
   const manilaOffset = offsetHours("Asia/Manila", now);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-black transition-colors dark:bg-black dark:text-white">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-5 pt-6">
-        <h1 className="text-lg font-semibold">
+    <div className="flex h-dvh flex-col gap-2 bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] text-black transition-colors dark:bg-black dark:text-white">
+      <header className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2">
+        <h1 className="whitespace-nowrap text-sm font-bold">
           <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks
         </h1>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex gap-1.5">
           <button type="button" className={btn} onClick={() => setHour12((h) => !h)}>
             {hour12 ? "24-hour" : "12-hour"}
           </button>
@@ -127,8 +127,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+      <main className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto">
+        <div className="grid h-full grid-cols-1 gap-2 [--rows:6] [grid-template-rows:repeat(var(--rows),minmax(min-content,1fr))] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]">
           {order.map((id) => (
             <ClockCard
               key={id}
@@ -141,13 +141,13 @@ export default function App() {
             />
           ))}
         </div>
-        <p className="mt-6 text-sm text-neutral-500 dark:text-neutral-400">
-          Drag the handle on a card to rearrange. * Only part of the state is in this zone.
-        </p>
       </main>
 
-      <footer className="px-5 pb-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-        made by <span className="text-violet-600 dark:text-yellow-400">jeicooper</span>
+      <footer className="mx-auto flex w-full max-w-6xl flex-none items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+        <span>Drag the handle to rearrange · * part of the state</span>
+        <span>
+          made by <span className="text-violet-600 dark:text-yellow-400">jeicooper</span>
+        </span>
       </footer>
     </div>
   );

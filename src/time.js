@@ -24,6 +24,6 @@ export function formatTime(tz, now, hour12) {
 
 export function formatDate(tz, now) {
   return new Intl.DateTimeFormat("en-US", {
-    timeZone: tz, weekday: "long", month: "long", day: "numeric",
+    timeZone: tz, weekday: "short", month: "short", day: "numeric",
   }).format(now);
 }
