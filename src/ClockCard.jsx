@@ -7,7 +7,14 @@ const GripIcon = () => (
   </svg>
 );
 
-export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragging, hovered, onHover, gripProps }) {
+export const PinIcon = ({ filled = false, size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 17v5" />
+    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+  </svg>
+);
+
+export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragging, hovered, onHover, gripProps, pinned, onPin }) {
   const home = zone.home;
   const list = view === "list";
   const ref = useRef(null);
@@ -42,6 +49,12 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
     ? "text-black/60 hover:bg-black/10 dark:text-neutral-400 dark:hover:bg-yellow-400/20"
     : "text-neutral-400 hover:bg-violet-100 dark:hover:bg-violet-500/20";
 
+  const pinCls = pinned
+    ? home
+      ? "text-black hover:bg-black/10 dark:text-yellow-400 dark:hover:bg-yellow-400/20"
+      : "text-violet-600 hover:bg-violet-100 dark:text-violet-400 dark:hover:bg-violet-500/20"
+    : grip;
+
   const nameEl = (
     <div
       className={`${list ? "text-[clamp(0.8rem,min(4cqw,22cqh),1.1rem)]" : "text-[clamp(0.8rem,5cqw,1.1rem)]"} font-strong leading-none ${name}`}
@@ -58,7 +71,7 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
     <div
       className="whitespace-nowrap font-time leading-none tracking-tight tabular-nums"
       style={{
-        fontSize: list ? "clamp(1.4rem, min(10cqw, 52cqh), 4.25rem)" : "clamp(1.4rem, min(18cqw, 36cqh), 5rem)",
+        fontSize: list ? "clamp(1.4rem, min(10cqw, 52cqh), 6rem)" : "clamp(1.4rem, min(18cqw, 36cqh), 7rem)",
         WebkitTextStroke: "0.025em currentColor",
       }}
     >
@@ -96,16 +109,26 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
           : "flex-col items-center justify-center gap-1.5 p-3 text-center"
       } ${card} ${hovered ? "z-30" : ""} ${dragging ? "pointer-events-none z-40 cursor-grabbing shadow-2xl" : "cursor-grab"}`}
     >
-      <button
-        type="button"
-        aria-label={`Move ${zone.name} card`}
-        className={`absolute ${
-          list ? "top-1/2 right-2 -translate-y-1/2" : "top-1.5 right-1.5"
-        } grid size-6 cursor-grab touch-none place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${grip}`}
-        onKeyDown={gripProps.onKeyDown}
-      >
-        <GripIcon />
-      </button>
+      <div className={list ? "absolute top-1/2 right-1.5 flex -translate-y-1/2 flex-col gap-0.5" : "contents"}>
+        <button
+          type="button"
+          aria-pressed={pinned}
+          aria-label={`${pinned ? "Unpin" : "Pin"} ${zone.name}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onPin}
+          className={`${list ? "" : "absolute top-1.5 left-1.5"} grid size-6 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${pinCls}`}
+        >
+          <PinIcon filled={pinned} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Move ${zone.name} card`}
+          className={`${list ? "" : "absolute top-1.5 right-1.5"} grid size-6 cursor-grab touch-none place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${grip}`}
+          onKeyDown={gripProps.onKeyDown}
+        >
+          <GripIcon />
+        </button>
+      </div>
 
       {list ? (
         <>

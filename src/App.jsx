@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import ClockCard from "./ClockCard.jsx";
+import ClockCard, { PinIcon } from "./ClockCard.jsx";
 import { DEFAULT_ORDER, ZONES } from "./zones.js";
 import { offsetHours } from "./time.js";
 import { useAccurateNow } from "./useNow.js";
@@ -27,8 +27,15 @@ function moveItem(list, id, toIndex) {
   return next;
 }
 
+const validOrder = (o) =>
+  Array.isArray(o) && o.length === DEFAULT_ORDER.length && DEFAULT_ORDER.every((id) => o.includes(id));
+
 const btn =
   "whitespace-nowrap rounded-full border border-neutral-300 px-3 py-1 text-xs font-label outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400";
+const iconBtn =
+  "grid size-8 flex-none place-items-center rounded-full border border-neutral-300 outline-none transition-colors hover:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-300 dark:border-neutral-700 dark:hover:border-yellow-400 dark:focus-visible:ring-yellow-400 dark:disabled:hover:border-neutral-700";
+const iconOn =
+  "border-violet-500 bg-violet-100 text-violet-700 dark:border-violet-400 dark:bg-violet-500/25 dark:text-violet-200";
 
 const iconProps = {
   width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
@@ -45,7 +52,6 @@ const MoonIcon = () => (
     <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
   </svg>
 );
-
 const CheckIcon = () => (
   <svg {...iconProps}>
     <path d="M5 13l4 4L19 7" />
@@ -62,6 +68,21 @@ const GridIcon = () => (
     <rect x="14" y="3" width="7" height="7" rx="1.5" />
     <rect x="3" y="14" width="7" height="7" rx="1.5" />
     <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
+const PopoutIcon = () => (
+  <svg {...iconProps}>
+    <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+  </svg>
+);
+const ExpandIcon = () => (
+  <svg {...iconProps}>
+    <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+  </svg>
+);
+const CompressIcon = () => (
+  <svg {...iconProps}>
+    <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />
   </svg>
 );
 
@@ -98,17 +119,23 @@ function ViewToggle({ view, onChange }) {
   );
 }
 
+const isPopup = new URLSearchParams(window.location.search).get("popup") === "1";
+
 export default function App() {
   const now = useAccurateNow();
   const [hour12, setHour12] = useState(() => load("clock-12h", true));
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const [order, setOrder] = useState(() => {
     const o = load("clock-order", null);
-    return Array.isArray(o) && o.length === DEFAULT_ORDER.length && DEFAULT_ORDER.every((id) => o.includes(id))
-      ? o
-      : DEFAULT_ORDER;
+    return validOrder(o) ? o : DEFAULT_ORDER;
   });
   const [view, setView] = useState(() => (load("clock-view", "grid") === "list" ? "list" : "grid"));
+  const [pinned, setPinned] = useState(() => {
+    const p = load("clock-pinned", []);
+    return Array.isArray(p) ? p.filter((id) => byId[id]) : [];
+  });
+  const [pinnedOnly, setPinnedOnly] = useState(() => load("clock-pinned-only", false) === true);
+  const [fullscreen, setFullscreen] = useState(false);
   const [draggingId, setDraggingId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const drag = useRef(null);
@@ -123,6 +150,58 @@ export default function App() {
   useEffect(() => save("clock-12h", hour12), [hour12]);
   useEffect(() => save("clock-order", order), [order]);
   useEffect(() => save("clock-view", view), [view]);
+  useEffect(() => save("clock-pinned", pinned), [pinned]);
+  useEffect(() => save("clock-pinned-only", pinnedOnly), [pinnedOnly]);
+
+  // Keep the pop-out window and the main window in sync.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "theme") return setDark(e.newValue === "dark");
+      let v = null;
+      try {
+        v = e.newValue === null ? null : JSON.parse(e.newValue);
+      } catch {
+        return;
+      }
+      if (e.key === "clock-12h" && typeof v === "boolean") setHour12(v);
+      else if (e.key === "clock-view") setView(v === "list" ? "list" : "grid");
+      else if (e.key === "clock-order" && validOrder(v)) setOrder(v);
+      else if (e.key === "clock-pinned" && Array.isArray(v)) setPinned(v.filter((id) => byId[id]));
+      else if (e.key === "clock-pinned-only") setPinnedOnly(v === true);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const filtering = pinnedOnly && pinned.length > 0;
+  const visible = filtering ? order.filter((id) => pinned.includes(id)) : order;
+  const count = visible.length;
+
+  const togglePin = (id) =>
+    setPinned((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  function popOut() {
+    const w = 460;
+    const h = 720;
+    const left = Math.max(0, window.screenX + window.outerWidth - w - 24);
+    const top = window.screenY + 60;
+    window.open(
+      `${window.location.pathname}?popup=1`,
+      "clocks-popup",
+      `popup=yes,width=${w},height=${h},left=${left},top=${top}`
+    );
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  }
 
   const rafId = useRef(0);
 
@@ -151,7 +230,8 @@ export default function App() {
       // FLIP: remember where each card is now, reorder, then glide from there.
       const from = new Map(kids.map((c) => [c, c.getBoundingClientRect()]));
       kids.forEach((c) => c !== d.el && c.getAnimations().forEach((a) => a.cancel()));
-      flushSync(() => setOrder((o) => moveItem(o, id, best)));
+      const targetId = kids[best].dataset.id;
+      flushSync(() => setOrder((o) => moveItem(o, id, o.indexOf(targetId))));
       from.forEach((f, c) => {
         if (c === d.el) return;
         const t = c.getBoundingClientRect();
@@ -230,11 +310,11 @@ export default function App() {
       const next = e.key === "ArrowRight" || e.key === "ArrowDown";
       if (!prev && !next) return;
       e.preventDefault();
-      setOrder((o) => {
-        const i = o.indexOf(id);
-        const j = prev ? i - 1 : i + 1;
-        return j < 0 || j >= o.length ? o : moveItem(o, id, j);
-      });
+      const i = visible.indexOf(id);
+      const j = prev ? i - 1 : i + 1;
+      if (j < 0 || j >= visible.length) return;
+      const targetId = visible[j];
+      setOrder((o) => moveItem(o, id, o.indexOf(targetId)));
     },
   });
 
@@ -271,21 +351,61 @@ export default function App() {
   const wrap = view === "list" ? "max-w-3xl" : "max-w-6xl";
   const gridCls =
     view === "list"
-      ? "grid-cols-1 [--rows:6]"
-      : "grid-cols-1 [--rows:6] min-[420px]:grid-cols-2 min-[420px]:[--rows:3] lg:grid-cols-3 lg:[--rows:2]";
+      ? "[--cols:1] [--rows:var(--r1)]"
+      : "[--cols:1] [--rows:var(--r1)] min-[420px]:[--cols:var(--c2)] min-[420px]:[--rows:var(--r2)] lg:[--cols:var(--c3)] lg:[--rows:var(--r3)]";
+  const gridVars = {
+    "--r1": String(count),
+    "--r2": String(Math.ceil(count / 2)),
+    "--r3": String(Math.ceil(count / 3)),
+    "--c2": String(Math.min(2, count)),
+    "--c3": String(Math.min(3, count)),
+  };
   const blurred = hoverId !== null && draggingId === null;
 
   return (
     <div className={`flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white ${draggingId ? "[&_*]:cursor-grabbing!" : ""}`}>
       <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
         <h1 className="min-w-0 truncate text-sm font-strong">
-          <span className="text-violet-600 dark:text-violet-400">Manila</span> and US clocks
+          <span className="text-violet-600 dark:text-violet-400">US &amp; PH</span> Clocks
         </h1>
         <div className="flex flex-none items-center gap-1.5">
           <ViewToggle view={view} onChange={setView} />
           <button type="button" className={btn} onClick={() => setHour12((h) => !h)}>
             {hour12 ? "24-hour" : "12-hour"}
           </button>
+          <button
+            type="button"
+            aria-pressed={filtering}
+            disabled={pinned.length === 0}
+            title={pinned.length === 0 ? "Pin a clock first" : filtering ? "Show all clocks" : "Show pinned clocks only"}
+            aria-label={filtering ? "Show all clocks" : "Show pinned clocks only"}
+            onClick={() => setPinnedOnly((v) => !v)}
+            className={`${iconBtn} ${filtering ? iconOn : "text-neutral-500 dark:text-neutral-400"}`}
+          >
+            <PinIcon filled={filtering} />
+          </button>
+          {!isPopup && (
+            <button
+              type="button"
+              title="Open in a pop-out window"
+              aria-label="Open in a pop-out window"
+              onClick={popOut}
+              className={`${iconBtn} text-neutral-500 max-[479px]:hidden dark:text-neutral-400`}
+            >
+              <PopoutIcon />
+            </button>
+          )}
+          {document.fullscreenEnabled && (
+            <button
+              type="button"
+              title={fullscreen ? "Exit full screen" : "Full screen"}
+              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+              onClick={toggleFullscreen}
+              className={`${iconBtn} text-neutral-500 max-[479px]:hidden dark:text-neutral-400`}
+            >
+              {fullscreen ? <CompressIcon /> : <ExpandIcon />}
+            </button>
+          )}
           <button
             type="button"
             role="switch"
@@ -313,8 +433,11 @@ export default function App() {
       </header>
 
       <main className={`mx-auto min-h-0 w-full ${wrap} flex-1`}>
-        <div className={`grid h-full gap-2.5 [grid-template-rows:repeat(var(--rows),minmax(0,1fr))] ${gridCls}`}>
-          {order.map((id) => (
+        <div
+          style={gridVars}
+          className={`grid h-full gap-2.5 [grid-template-columns:repeat(var(--cols),minmax(0,1fr))] [grid-template-rows:repeat(var(--rows),minmax(0,1fr))] ${gridCls}`}
+        >
+          {visible.map((id) => (
             <ClockCard
               key={id}
               zone={byId[id]}
@@ -326,13 +449,15 @@ export default function App() {
               hovered={hoverId === id && draggingId === null}
               onHover={handleHover}
               gripProps={gripProps(id)}
+              pinned={pinned.includes(id)}
+              onPin={() => togglePin(id)}
             />
           ))}
         </div>
       </main>
 
       <footer className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400`}>
-        <span className="truncate">Drag the handle to rearrange · hover a card for its states</span>
+        <span className="truncate">Drag to rearrange · pin clocks to show only those · hover a card for its states</span>
         <span className="whitespace-nowrap">
           made by <span className="text-violet-600 dark:text-yellow-400">jeicooper</span>
         </span>
