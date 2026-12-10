@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import ClockCard from "./ClockCard.jsx";
 import { DEFAULT_ORDER, ZONES } from "./zones.js";
 import { offsetHours } from "./time.js";
+import { useAccurateNow } from "./useNow.js";
 
 const byId = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
@@ -98,7 +99,7 @@ function ViewToggle({ view, onChange }) {
 }
 
 export default function App() {
-  const [now, setNow] = useState(() => new Date());
+  const now = useAccurateNow();
   const [hour12, setHour12] = useState(() => load("clock-12h", true));
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const [order, setOrder] = useState(() => {
@@ -111,11 +112,6 @@ export default function App() {
   const [draggingId, setDraggingId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const drag = useRef(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);

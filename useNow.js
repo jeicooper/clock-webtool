@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from "react";
+
+async function sample() {
+  const t0 = performance.now();
+  let server;
+  try {
+    const r = await fetch(`/api/time?t=${Date.now()}`, { cache: "no-store" });
+    const j = await r.json();
+    if (typeof j.now !== "number") throw new Error("bad response");
+    server = j.now;
+  } catch {
+
+    const r = await fetch(`/?t=${Date.now()}`, { method: "HEAD", cache: "no-store" });
+    const date = Date.parse(r.headers.get("date"));
+    if (Number.isNaN(date)) throw new Error("no date header");
+    server = date + (Number(r.headers.get("age")) || 0) * 1000 + 500; // header has 1s resolution
+  }
+  const t1 = performance.now();
+
+  return { server, perf: (t0 + t1) / 2, rtt: t1 - t0 };
+}
+
+async function measure() {
+  let best = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const s = await sample();
+      if (!best || s.rtt < best.rtt) best = s;
+    } catch {
+      break; 
+    }
+  }
+  return best;
+}
+
+export function useAccurateNow() {
+  const anchor = useRef(null);
+  const read = () =>
+    new Date(anchor.current ? anchor.current.server + (performance.now() - anchor.current.perf) : Date.now());
+  const [now, setNow] = useState(read);
+
+  useEffect(() => {
+    let alive = true;
+    let busy = false;
+    let timer;
+
+    const tick = () => {
+      const n = read();
+      setNow(n);
+      timer = setTimeout(tick, 1000 - (n.getTime() % 1000) + 5); // land just after each second
+    };
+    tick();
+
+    const sync = async () => {
+      if (busy) return;
+      busy = true;
+      const s = await measure();
+      busy = false;
+      if (alive && s) {
+        anchor.current = s;
+        setNow(read());
+      }
+    };
+    sync();
+
+    const every = setInterval(sync, 5 * 60 * 1000);
+    const onVisible = () => document.visibilityState === "visible" && sync();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", sync);
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", sync);
+    };
+  }, []);
+
+  return now;
+}
