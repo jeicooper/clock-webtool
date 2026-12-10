@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatDate, formatTime, offsetHours, zoneAbbr } from "../api/time.js";
+import { formatDate, formatTime, offsetHours, zoneAbbr } from "./time.js";
 
 const GripIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
