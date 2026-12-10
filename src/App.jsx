@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import ClockCard from "./ClockCard.jsx";
 import { DEFAULT_ORDER, ZONES } from "./zones.js";
-import { offsetHours } from "../api/time.js";
+import { offsetHours } from "./time.js";
 import { useAccurateNow } from "./useNow.js";
 
 const byId = Object.fromEntries(ZONES.map((z) => [z.id, z]));

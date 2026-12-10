@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 
+// One reading of the real time: server time plus how long the request took.
 async function sample() {
   const t0 = performance.now();
   let server;
   try {
-    const r = await fetch(`/api/time?t=${Date.now()}`, { cache: "no-store" });
+    const r = await fetch(`/api/now?t=${Date.now()}`, { cache: "no-store" });
     const j = await r.json();
     if (typeof j.now !== "number") throw new Error("bad response");
     server = j.now;
   } catch {
-
+    // Fallback (for example `npm run dev`): the Date header of the page itself.
     const r = await fetch(`/?t=${Date.now()}`, { method: "HEAD", cache: "no-store" });
     const date = Date.parse(r.headers.get("date"));
     if (Number.isNaN(date)) throw new Error("no date header");
     server = date + (Number(r.headers.get("age")) || 0) * 1000 + 500; // header has 1s resolution
   }
   const t1 = performance.now();
-
+  // The server stamped its time about halfway through the round trip.
   return { server, perf: (t0 + t1) / 2, rtt: t1 - t0 };
 }
 
+// Take a few readings and keep the one with the shortest round trip (most accurate).
 async function measure() {
   let best = null;
   for (let i = 0; i < 3; i++) {
@@ -27,12 +29,14 @@ async function measure() {
       const s = await sample();
       if (!best || s.rtt < best.rtt) best = s;
     } catch {
-      break; 
+      break; // offline or blocked: keep whatever we have
     }
   }
   return best;
 }
 
+// Current time that does not depend on the device clock being right.
+// Falls back to the device clock only if the server can't be reached.
 export function useAccurateNow() {
   const anchor = useRef(null);
   const read = () =>
