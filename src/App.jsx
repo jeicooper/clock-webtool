@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import ClockCard, { PinIcon } from "./ClockCard.jsx";
 import { DEFAULT_ORDER, ZONES } from "./zones.js";
 import { offsetHours } from "./time.js";
@@ -120,9 +120,11 @@ function ViewToggle({ view, onChange }) {
 }
 
 const isPopup = new URLSearchParams(window.location.search).get("popup") === "1";
+const pipSupported = "documentPictureInPicture" in window;
 
 export default function App() {
-  const now = useAccurateNow();
+  const [pip, setPip] = useState(null); // the always-on-top window, while it is open
+  const now = useAccurateNow(pip);
   const [hour12, setHour12] = useState(() => load("clock-12h", true));
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const [order, setOrder] = useState(() => {
@@ -146,6 +148,10 @@ export default function App() {
       localStorage.setItem("theme", dark ? "dark" : "light");
     } catch {}
   }, [dark]);
+
+  useEffect(() => {
+    if (pip) pip.document.documentElement.classList.toggle("dark", dark);
+  }, [pip, dark]);
 
   useEffect(() => save("clock-12h", hour12), [hour12]);
   useEffect(() => save("clock-order", order), [order]);
@@ -196,6 +202,32 @@ export default function App() {
       "clocks-popup",
       `popup=yes,width=${w},height=${h},left=${left},top=${top}`
     );
+  }
+
+  // Chrome and Edge can float a small window that stays above every other window.
+  async function floatOnTop() {
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ width: 460, height: 640 });
+      [...document.styleSheets].forEach((sheet) => {
+        try {
+          const style = document.createElement("style");
+          style.textContent = [...sheet.cssRules].map((r) => r.cssText).join("");
+          w.document.head.appendChild(style);
+        } catch {
+          if (!sheet.href) return;
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = sheet.href;
+          w.document.head.appendChild(link);
+        }
+      });
+      w.document.title = "US & PH Clocks";
+      w.document.documentElement.classList.toggle("dark", dark);
+      w.addEventListener("pagehide", () => setPip(null));
+      setPip(w);
+    } catch {
+      popOut();
+    }
   }
 
   function toggleFullscreen() {
@@ -259,6 +291,7 @@ export default function App() {
       if (e.button !== 0) return;
       e.preventDefault();
       const el = e.currentTarget.closest("[data-id]");
+      const win = el.ownerDocument.defaultView;
       const grid = el.parentElement;
       Array.from(grid.children).forEach((c) => c.getAnimations().forEach((a) => a.cancel()));
       const r = el.getBoundingClientRect();
@@ -277,31 +310,31 @@ export default function App() {
         if (!d.active) {
           if (Math.hypot(d.x - d.sx, d.y - d.sy) < 4) return;
           d.active = true;
-          document.body.style.userSelect = "none";
+          el.ownerDocument.body.style.userSelect = "none";
           el.style.willChange = "transform";
           setHoverId(null);
           setDraggingId(id);
         }
         if (!rafId.current) {
-          rafId.current = requestAnimationFrame(() => {
+          rafId.current = win.requestAnimationFrame(() => {
             rafId.current = 0;
             step(id);
           });
         }
       };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", endDrag);
-      window.addEventListener("pointercancel", endDrag);
+      win.addEventListener("pointermove", onMove);
+      win.addEventListener("pointerup", endDrag);
+      win.addEventListener("pointercancel", endDrag);
 
       drag.current = {
-        el, slots, w: r.width, h: r.height,
+        el, win, slots, w: r.width, h: r.height,
         gx: e.clientX - r.left, gy: e.clientY - r.top,
         sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY,
         tx: 0, ty: 0, active: false,
         stop() {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", endDrag);
-          window.removeEventListener("pointercancel", endDrag);
+          win.removeEventListener("pointermove", onMove);
+          win.removeEventListener("pointerup", endDrag);
+          win.removeEventListener("pointercancel", endDrag);
         },
       };
     },
@@ -319,9 +352,9 @@ export default function App() {
   });
 
   function endDrag() {
-    cancelAnimationFrame(rafId.current);
-    rafId.current = 0;
     const d = drag.current;
+    (d ? d.win : window).cancelAnimationFrame(rafId.current);
+    rafId.current = 0;
     if (d) {
       d.stop();
       if (d.active) {
@@ -338,7 +371,7 @@ export default function App() {
         }
       }
     }
-    document.body.style.userSelect = "";
+    (d ? d.el.ownerDocument : document).body.style.userSelect = "";
     drag.current = null;
     setDraggingId(null);
   }
@@ -362,7 +395,7 @@ export default function App() {
   };
   const blurred = hoverId !== null && draggingId === null;
 
-  return (
+  const ui = (
     <div className={`flex h-dvh flex-col gap-2 overflow-hidden bg-white px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] font-text text-black transition-colors dark:bg-black dark:text-white ${draggingId ? "[&_*]:cursor-grabbing!" : ""}`}>
       <header className={`mx-auto flex w-full ${wrap} flex-none items-center justify-between gap-2`}>
         <h1 className="min-w-0 truncate text-sm font-strong">
@@ -387,9 +420,9 @@ export default function App() {
           {!isPopup && (
             <button
               type="button"
-              title="Open in a pop-out window"
-              aria-label="Open in a pop-out window"
-              onClick={popOut}
+              title={pip ? "Bring the clocks back" : pipSupported ? "Float on top of other windows" : "Open in a pop-out window"}
+              aria-label={pip ? "Bring the clocks back" : pipSupported ? "Float on top of other windows" : "Open in a pop-out window"}
+              onClick={() => (pip ? pip.close() : pipSupported ? floatOnTop() : popOut())}
               className={`${iconBtn} text-neutral-500 max-[479px]:hidden dark:text-neutral-400`}
             >
               <PopoutIcon />
@@ -470,5 +503,22 @@ export default function App() {
         }`}
       />
     </div>
+  );
+
+  if (!pip) return ui;
+  return (
+    <>
+      {createPortal(ui, pip.document.body)}
+      <div className="grid h-dvh place-items-center bg-white p-6 text-center font-text text-black dark:bg-black dark:text-white">
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            The clocks are floating on top of your other windows.
+          </p>
+          <button type="button" className={btn} onClick={() => pip.close()}>
+            Bring them back
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

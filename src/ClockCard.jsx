@@ -31,7 +31,7 @@ export default function ClockCard({ zone, now, hour12, view, manilaOffset, dragg
   useLayoutEffect(() => {
     if (!hovered || !ref.current || !popRef.current) return;
     const r = ref.current.getBoundingClientRect();
-    setFlip(r.bottom + 8 + popRef.current.offsetHeight > window.innerHeight - 6);
+    setFlip(r.bottom + 8 + popRef.current.offsetHeight > ref.current.ownerDocument.defaultView.innerHeight - 6);
   }, [hovered]);
 
   const card = home

@@ -37,7 +37,7 @@ async function measure() {
 
 // Current time that does not depend on the device clock being right.
 // Falls back to the device clock only if the server can't be reached.
-export function useAccurateNow() {
+export function useAccurateNow(timerWin) {
   const anchor = useRef(null);
   const read = () =>
     new Date(anchor.current ? anchor.current.server + (performance.now() - anchor.current.perf) : Date.now());
@@ -47,11 +47,12 @@ export function useAccurateNow() {
     let alive = true;
     let busy = false;
     let timer;
+    const w = timerWin || window; // a floating window keeps its own, unthrottled timers
 
     const tick = () => {
       const n = read();
       setNow(n);
-      timer = setTimeout(tick, 1000 - (n.getTime() % 1000) + 5); // land just after each second
+      timer = w.setTimeout(tick, 1000 - (n.getTime() % 1000) + 5); // land just after each second
     };
     tick();
 
@@ -74,12 +75,14 @@ export function useAccurateNow() {
 
     return () => {
       alive = false;
-      clearTimeout(timer);
+      try {
+        w.clearTimeout(timer);
+      } catch {}
       clearInterval(every);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", sync);
     };
-  }, []);
+  }, [timerWin]);
 
   return now;
 }
